@@ -14,8 +14,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # để import common/
 
 import argparse
+from decimal import Decimal
 import json
-import math  # noqa: F401  (dùng khi bạn điền TODO)
+import math
 import sys
 
 from common.paths import data_path
@@ -40,8 +41,11 @@ def percentile(values, p):
 
     values rỗng hoặc p ngoài khoảng (0, 100] -> raise ValueError.
     """
-    # TODO 1
-    raise NotImplementedError("TODO 1: percentile")
+    if not values or not (0 < p <= 100):
+        raise ValueError("values must be non-empty and p must be in (0, 100]")
+    ordered = sorted(values)
+    k = math.ceil(Decimal(str(p)) * len(ordered) / Decimal(100))
+    return ordered[k - 1]
 
 
 def validate_cut(baseline, candidate, slo):
@@ -55,8 +59,18 @@ def validate_cut(baseline, candidate, slo):
 
     passed = True khi reasons rỗng.
     """
-    # TODO 2
-    raise NotImplementedError("TODO 2: validate_cut")
+    reasons = []
+    if candidate["eval_score"] < slo["min_eval_score"]:
+        reasons.append("eval_below_min")
+    if round(baseline["eval_score"] - candidate["eval_score"], 12) > slo["max_eval_drop"]:
+        reasons.append("eval_regression")
+    if percentile(candidate["latency_ms"], 95) > slo["p95_latency_ms"]:
+        reasons.append("latency_p95")
+    if percentile(candidate["ttft_ms"], 95) > slo["p95_ttft_ms"]:
+        reasons.append("ttft_p95")
+    if candidate["cost_per_resolved"] >= baseline["cost_per_resolved"]:
+        reasons.append("no_savings")
+    return len(reasons) == 0, reasons
 
 
 def main(argv=None) -> int:
